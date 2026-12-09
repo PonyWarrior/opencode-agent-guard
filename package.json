@@ -1,0 +1,1 @@
+{ "name": "opencode-agent-guard", "version": "0.1.0", "description": "OpenCode V2 plugin that supervises background subagents: stall nudges, a status board, pause/resume for all agents, optional lock release.", "type": "module", "main": "index.js", "license": "MIT", "scripts": { "test": "node --test agent-guard.test.js" } }

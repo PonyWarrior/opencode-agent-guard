@@ -1,0 +1,13 @@
+{
+  "root": "C:\\work\\my-project",
+  "logFile": "agent-guard.log",
+  "boardFile": "AGENTS-BOARD.md",
+  "pauseMessage": "agent-guard PAUSE: ... reply with one line: PAUSED: <path of your resume note>.",
+  "resumeMessage": "agent-guard RESUME: read {note} and continue from its next step.",
+  "locks": {
+    "dir": "C:\\work\\my-project\\locks",
+    "clients": { "A": "D:\\devices\\A", "B": "D:\\devices\\B" },
+    "processName": "MyApp",
+    "releaseCommand": ["powershell.exe", "-NoProfile", "-File", "C:\\work\\my-project\\locks\\lock.ps1", "release", "-Owner", "{owner}"]
+  }
+}
