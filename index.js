@@ -1,8 +1,8 @@
 // agent-guard: OpenCode V2 server plugin that supervises background CHILD sessions (never top-level ones).
 //  1. Stall catcher: a child whose turn ends without DONE / BLOCKED: / QUESTION: / PAUSED: on its first line, and with
 //     no running background job, gets one follow-up prompt; at most 2 per session per hour, then "GAVE UP" is logged.
-//  2. Status board: each child's state (running / DONE / BLOCKED / QUESTION / PAUSED / nudged / stalled / failed /
-//     interrupted), last reply line, time and held lock, kept in board.json (survives restarts) and rendered to a
+//  2. Status board: each child's state (running / background (turn ended, its background job still running) / DONE /
+//     BLOCKED / QUESTION / PAUSED / nudged / stalled / failed / interrupted), last reply line, time and held lock, kept in board.json (survives restarts) and rendered to a
 //     Markdown file. Only first-level agents are rendered (helpers they start are skipped).
 //  3. Broadcast: write "pause" or "resume" into broadcast.txt (broadcast.ps1 / broadcast.sh). pause prompts every
 //     rendered agent that is not DONE / PAUSED to stop safely, write a resume note and reply "PAUSED: <note path>";
@@ -231,7 +231,7 @@ export function makeGuard(ctx, io = realIO) {
         try { io.writeBoard(g.board) } catch (e) { io.log(`ERROR board: ${e?.message ?? e}`) }
       } else if (event.type !== "session.execution.succeeded") await mark(sessionID, event.type.split(".").pop())  // failed / interrupted
       if (bg) {  // a background robot may be holding the client: no nudge, no release, but a marker still shows
-        if (event.type === "session.execution.succeeded") await markReply(sessionID, await lastAssistantText(sessionID))
+        if (event.type === "session.execution.succeeded" && !(await markReply(sessionID, await lastAssistantText(sessionID)))) await mark(sessionID, "background")
         for (const { key, owner } of io.locksOf(sessionID)) io.log(`KEEP ${key} ${owner} ${sessionID}: background work (${event.type})`)
         return
       }

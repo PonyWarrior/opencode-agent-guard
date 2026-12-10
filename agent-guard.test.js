@@ -67,6 +67,9 @@ test("marker: no nudge, locks released", async () => {
 
 test("background shell running: no nudge, no release", async () => {
   const s = rig({ jobs: [{ kind: "shell", status: "running" }], locks: [{ key: "A", owner: "pr-1" }] })
+  await s.end()
+  assert.equal(s.board.ses_child.state, "background")  // no marker: shown as waiting on its job
+  s.logs = []
   for (const type of ["session.execution.succeeded", "session.execution.failed", "session.deleted"]) await s.end(type)
   assert.deepEqual([s.prompts.length, s.released.length], [0, 0])
   assert.ok(s.logs.length === 3 && s.logs.every((l) => l.startsWith("KEEP A pr-1 ses_child: background work")), s.logs.join("\n"))
