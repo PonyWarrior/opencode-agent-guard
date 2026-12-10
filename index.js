@@ -31,12 +31,15 @@ export function loadConfig(file = process.env.AGENT_GUARD_CONFIG || join(HERE, "
 }
 const CFG = loadConfig()
 
-/** Whether dir is root or inside it (worktrees included): case-insensitive, either slash style. Empty root: always. */
+/** Whether dir is a root or inside one (worktrees included): case-insensitive, either slash style. root: a folder or a
+ *  list of folders (a session's directory is where it was started, e.g. the home folder for a server run as a service).
+ *  Empty: always. */
 export function underRoot(dir, root = CFG.root) {
-  if (!root) return true
+  const roots = [root].flat().filter(Boolean)
+  if (!roots.length) return true
   const norm = (p) => `${p ?? ""}`.replace(/\//g, "\\").replace(/\\+$/, "").toLowerCase()
-  const d = norm(dir), r = norm(root)
-  return Boolean(d) && (d === r || d.startsWith(`${r}\\`))
+  const d = norm(dir)
+  return Boolean(d) && roots.map(norm).some((r) => d === r || d.startsWith(`${r}\\`))
 }
 const NUDGE = "agent-guard: your turn ended without DONE / BLOCKED: / QUESTION: / PAUSED:. If work remains, continue it now; otherwise start your reply with one of those."
 export const PAUSE_MSG = CFG.pauseMessage
@@ -158,10 +161,17 @@ export function makeGuard(ctx, io = realIO) {
     return ""
   }
 
+  /** Board update from a reply with a marker; returns whether it had one. */
+  async function markReply(sessionID, text) {
+    if (!hasMarker(text)) return false
+    g.gaveUp.delete(sessionID); await mark(sessionID, markerState(text), firstLine(text).slice(0, 300))
+    return true
+  }
+
   /** Returns true when a nudge was sent (the session is working again). */
   async function stallCheck(sessionID) {
     const text = await lastAssistantText(sessionID)
-    if (hasMarker(text)) { g.gaveUp.delete(sessionID); await mark(sessionID, markerState(text), firstLine(text).slice(0, 300)); return false }
+    if (await markReply(sessionID, text)) return false
     const now = io.now()
     const recent = (g.nudges.get(sessionID) ?? []).filter((t) => now - t < HOUR)
     const last = JSON.stringify(firstLine(text).slice(0, 200))
@@ -220,7 +230,8 @@ export function makeGuard(ctx, io = realIO) {
         delete g.board[sessionID]
         try { io.writeBoard(g.board) } catch (e) { io.log(`ERROR board: ${e?.message ?? e}`) }
       } else if (event.type !== "session.execution.succeeded") await mark(sessionID, event.type.split(".").pop())  // failed / interrupted
-      if (bg) {  // a background robot may be holding the client
+      if (bg) {  // a background robot may be holding the client: no nudge, no release, but a marker still shows
+        if (event.type === "session.execution.succeeded") await markReply(sessionID, await lastAssistantText(sessionID))
         for (const { key, owner } of io.locksOf(sessionID)) io.log(`KEEP ${key} ${owner} ${sessionID}: background work (${event.type})`)
         return
       }

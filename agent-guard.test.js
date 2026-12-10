@@ -70,8 +70,10 @@ test("background shell running: no nudge, no release", async () => {
   for (const type of ["session.execution.succeeded", "session.execution.failed", "session.deleted"]) await s.end(type)
   assert.deepEqual([s.prompts.length, s.released.length], [0, 0])
   assert.ok(s.logs.length === 3 && s.logs.every((l) => l.startsWith("KEEP A pr-1 ses_child: background work")), s.logs.join("\n"))
-  const t = rig({ jobs: [{ kind: "shell" }], locks: [{ key: "A", owner: "pr-1" }] })
+  delete globalThis.__agentGuard
+  const t = rig({ jobs: [{ kind: "shell" }], locks: [{ key: "A", owner: "pr-1" }], text: "QUESTION: which flag?" })
   await t.end()
+  assert.deepEqual([t.board.ses_child.state, t.released.length], ["QUESTION", 0])  // the marker shows, the lock stays
   t.jobs = []; t.text = "DONE"  // the shell finished and woke the session, which then ended properly
   await t.end()
   assert.deepEqual([t.prompts.length, t.released], [0, ["pr-1"]])
@@ -138,6 +140,10 @@ test("root path normalisation", () => {
   for (const d of ["C:\\work\\other", "C:\\work\\proj-old\\x", "C:\\work", "", undefined])
     assert.ok(!underRoot(d, root), String(d))
   assert.ok(underRoot("c:/work/proj/x", "C:/work/proj/"))
+  const roots = [root, "C:\\Users\\me"]  // a list: any of them
+  for (const d of ["C:\\Users\\me", "c:/work/proj/x"]) assert.ok(underRoot(d, roots), d)
+  for (const d of ["C:\\Users\\other", ""]) assert.ok(!underRoot(d, roots), d)
+  assert.ok(underRoot("anything", []))
 })
 
 test("child outside the root: no nudge, no release, no log (turn end, failure, deletion)", async () => {

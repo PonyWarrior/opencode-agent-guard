@@ -4,7 +4,7 @@ An OpenCode V2 server plugin for running many background subagents at once. It o
 
 ## What it does
 
-1. **Stall catcher.** Every agent turn should start with `DONE`, `BLOCKED:`, `QUESTION:` or `PAUSED:`. A child whose turn ends without one, and with no background job running, gets one follow-up prompt asking it to continue or say why it stopped. At most 2 per session per hour; after that `GAVE UP` is logged.
+1. **Stall catcher.** Every agent turn should start with `DONE`, `BLOCKED:`, `QUESTION:` or `PAUSED:`. A child whose turn ends without one, and with no background job running, gets one follow-up prompt asking it to continue or say why it stopped. A marker shows on the board even while a background job runs. At most 2 per session per hour; after that `GAVE UP` is logged.
 2. **Status board.** Each agent's state (running, DONE, BLOCKED, QUESTION, PAUSED, nudged, stalled, failed, interrupted), its last reply line, the time since it last changed and any lock it holds, written to a Markdown file (`AGENTS-BOARD.md` by default). The state is kept in `board.json`, so it survives restarts. Helpers that agents start themselves are left off.
 3. **Pause / resume everything.** `broadcast.ps1 pause` (or `broadcast.sh pause`) tells every agent that isn't DONE or PAUSED to stop safely, write a resume note and reply `PAUSED: <note path>`. After a reboot, `broadcast.ps1 resume` sends each paused agent back to its own note. Handy before restarting the machine or OpenCode.
 4. **Optional lock release.** If you guard shared resources with lock folders, the plugin releases a session's lock when its turn ends with nothing running (see `locks` below).
@@ -25,7 +25,7 @@ Copy `agent-guard.config.example.json` to `agent-guard.config.json` (or point `A
 
 | Key | Default | Meaning |
 |---|---|---|
-| `root` | empty (all) | Only child sessions whose directory is this folder or inside it |
+| `root` | empty (all) | Only child sessions whose directory is this folder or inside it. A list of folders also works. A session's directory is where it was started, not where it works: with `opencode serve --service` that is often your home folder, so list it too |
 | `stateDir` | plugin folder | Where `board.json` and `broadcast.txt` live |
 | `logFile` | `agent-guard.log` | Log of nudges, broadcasts, lock releases and errors |
 | `boardFile` | `AGENTS-BOARD.md` | The Markdown board |
